@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MTG Commander — Desafio das 32 Cores</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Bibliotecas para Exportação em Imagem (JPG) e PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0e14;
+      color: #e2e8f0;
+    }
+
+    /* Estilização customizada da barra de rolagem */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Sombra autêntica para os símbolos de mana */
+    .mana-pip {
+      box-shadow: -1px 2px 0px rgba(0, 0, 0, 0.85), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+      transition: transform 0.15s ease;
+    }
+    .mana-pip:hover {
+      transform: scale(1.12);
+    }
+
+    /* Destaque animado ao rolar até uma seção recém-adicionada */
+    @keyframes pulseSection {
+      0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); border-color: rgba(245, 158, 11, 0.9); }
+      70% { box-shadow: 0 0 0 12px rgba(245, 158, 11, 0); border-color: rgba(245, 158, 11, 0.5); }
+      100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+    }
+    .section-highlight {
+      animation: pulseSection 1.6s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Toast de Notificação (Substitui alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal de Pré-visualização da Carta (Scryfall) -->
+  <div id="card-modal" onclick="if(event.target === this) closeCardModal()" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#131824] border border-slate-700/90 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl transform transition-all">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="min-w-0 pr-2">
+          <h3 id="modal-card-title" class="text-base font-bold text-white truncate">Nome da Carta</h3>
+          <p id="modal-card-type" class="text-xs text-slate-400 truncate">Legendary Creature</p>
+        </div>
+        <button onclick="closeCardModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 flex flex-col items-center bg-slate-950/60">
+        <img id="modal-card-image" src="" alt="Carta Magic" class="w-64 sm:w-72 rounded-xl shadow-2xl border border-slate-700/60 object-contain bg-slate-900" onerror="this.src='https://placehold.co/488x680/1e293b/94a3b8?text=Carta+MTG'" />
+        <div id="modal-card-partner" class="hidden mt-3 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-lg text-center w-full"></div>
+      </div>
+      <div class="p-4 bg-[#0f131c] border-t border-slate-800 flex items-center justify-between gap-3">
+        <a id="modal-scryfall-link" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold text-center transition flex items-center justify-center gap-1.5">
+          <span>Abrir no Scryfall</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+          </svg>
+        </a>
+        <button onclick="closeCardModal()" class="py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+          Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Obrigatório de Seleção de Parceiro / Background -->
+  <div id="partner-modal" onclick="if(event.target === this) closePartnerModal()" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#131824] border border-amber-500/40 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Parceiro Obrigatório</span>
+          <h3 id="partner-modal-title" class="text-base font-bold text-white">Completar Identidade de Cor</h3>
+        </div>
+        <button onclick="closePartnerModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-4">
+        <!-- Resumo do Comandante Principal + Cores Faltantes -->
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+          <img id="partner-primary-img" src="" alt="Comandante" class="w-14 h-11 rounded-lg object-cover border border-slate-700 shrink-0 bg-slate-950" />
+          <div class="min-w-0 flex-1">
+            <p id="partner-primary-name" class="text-sm font-bold text-white truncate">Comandante</p>
+            <p id="partner-primary-desc" class="text-xs text-slate-400 mt-0.5">
+              Para fechar <span id="partner-target-sec-name" class="text-white font-semibold"></span>, o parceiro precisa conter:
+            </p>
+            <div id="partner-missing-pips" class="flex items-center gap-1.5 mt-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Campo de Busca de Parceiro Compatível -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pesquisar Parceiro / Background Compatível:</label>
+          <div class="relative">
+            <input
+              type="text"
+              id="partner-search-input"
+              oninput="handlePartnerModalSearch(this.value)"
+              placeholder="Digite o nome do parceiro (ou deixe vazio para ver sugestões)..."
+              autocomplete="off"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 transition"
+            />
+            <div id="partner-search-spinner" class="hidden absolute right-3 top-1/2 -translate-y-1/2">
+              <svg class="animate-spin h-4 w-4 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lista de Resultados de Parceiros -->
+        <div id="partner-results-list" class="max-h-60 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70 divide-y divide-slate-800/80">
+          <!-- Injetado via JS -->
+        </div>
+      </div>
+
+      <div class="p-3 bg-[#0f131c] border-t border-slate-800 flex justify-end">
+        <button onclick="closePartnerModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabeçalho / Dashboard Superior -->
+  <header class="sticky top-0 z-30 bg-[#0b0e14]/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        
+        <!-- Título & Subtítulo -->
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500/20 via-purple-500/20 to-blue-500/20 border border-slate-700/80 flex items-center justify-center shadow-lg shrink-0">
+            <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L14.8 8.5L21.8 9.2L16.5 13.8L18.1 20.7L12 17L5.9 20.7L7.5 13.8L2.2 9.2L9.2 8.5L12 2Z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+              MTG Commander <span class="text-slate-400 font-medium text-base sm:text-lg">— 32 Identidades</span>
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Pesquise comandantes reais no banco do Magic e organize sua coleção nas 32 cores.
+            </p>
+          </div>
+        </div>
+
+        <!-- Estatísticas & Ações -->
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <!-- Contador Total de Decks -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2 flex items-center gap-2.5">
+            <span class="text-xs text-slate-400 font-medium">Total de Decks</span>
+            <span id="total-decks-count" class="text-base font-bold text-white bg-slate-800 px-2.5 py-0.5 rounded-lg">0</span>
+          </div>
+
+          <!-- Progresso das 32 Cores -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2 flex items-center gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400 font-medium">Desafio 32 Cores</span>
+                <span id="completed-colors-count" class="text-xs font-bold text-amber-400">0 / 32</span>
+              </div>
+              <div class="w-28 sm:w-36 h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Botões de Exportar (PDF / JPG / JSON) / Importar -->
+          <div class="flex items-center gap-2">
+            <div class="relative" id="export-menu-wrapper">
+              <button
+                type="button"
+                onclick="toggleExportMenu()"
+                title="Escolher formato de exportação"
+                class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition flex items-center gap-1.5 text-xs font-medium"
+              >
+                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Exportar</span>
+                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              <!-- Menu Dropdown de Exportação -->
+              <div id="export-dropdown-menu" class="hidden absolute right-0 mt-1.5 w-52 bg-[#151b28] border border-slate-700 rounded-xl shadow-2xl z-50 overflow-hidden divide-y divide-slate-800">
+                <button
+                  type="button"
+                  onclick="exportAsVisual('pdf')"
+                  class="w-full text-left px-3.5 py-2.5 hover:bg-slate-800 transition flex items-center gap-2.5 text-xs text-slate-200"
+                >
+                  <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-[10px]">PDF</span>
+                  <div>
+                    <div class="font-semibold text-white">Exportar PDF Visual</div>
+                    <div class="text-[10px] text-slate-400">Imagem completa dos decks</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onclick="exportAsVisual('jpg')"
+                  class="w-full text-left px-3.5 py-2.5 hover:bg-slate-800 transition flex items-center gap-2.5 text-xs text-slate-200"
+                >
+                  <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-[10px]">JPG</span>
+                  <div>
+                    <div class="font-semibold text-white">Exportar Imagem JPG</div>
+                    <div class="text-[10px] text-slate-400">Infográfico em alta resolução</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onclick="exportData()"
+                  class="w-full text-left px-3.5 py-2.5 hover:bg-slate-800 transition flex items-center gap-2.5 text-xs text-slate-200"
+                >
+                  <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold text-[10px]">JSON</span>
+                  <div>
+                    <div class="font-semibold text-white">Backup JSON</div>
+                    <div class="text-[10px] text-slate-400">Salvar dados para restaurar</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <label title="Importar backup JSON" class="cursor-pointer p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition flex items-center gap-1.5 text-xs font-medium">
+              <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span class="hidden sm:inline">Importar</span>
+              <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Pesquisa Global Scryfall + Filtro de Decks Salvos -->
+      <div class="mt-4 pt-3 border-t border-slate-800/70 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+        
+        <!-- 1. Busca Global de Comandantes no Banco de Dados (Scryfall) -->
+        <div class="relative lg:col-span-5" id="global-scryfall-wrapper">
+          <div class="relative">
+            <svg class="w-4 h-4 text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            <input
+              type="text"
+              id="global-scryfall-input"
+              oninput="handleGlobalScryfallInput(this.value)"
+              onfocus="if(this.value.trim().length >= 2) document.getElementById('global-scryfall-dropdown').classList.remove('hidden')"
+              placeholder="Buscar Comandante no Scryfall para adicionar..."
+              autocomplete="off"
+              class="w-full pl-10 pr-9 py-2 bg-slate-900/95 border border-amber-500/40 rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/50 transition"
+            />
+            <!-- Spinner Global -->
+            <div id="global-scryfall-spinner" class="hidden absolute right-3 top-1/2 -translate-y-1/2">
+              <svg class="animate-spin h-4 w-4 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Dropdown de Resultados Globais Scryfall -->
+          <div id="global-scryfall-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-[#151b28] border border-slate-700 rounded-xl shadow-2xl max-h-80 overflow-y-auto z-50 divide-y divide-slate-800/80">
+            <!-- Resultados injetados via JS -->
+          </div>
+        </div>
+
+        <!-- 2. Filtro nos Meus Decks Salvos -->
+        <div class="relative lg:col-span-4">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            id="search-input"
+            oninput="handleSearch(this.value)"
+            placeholder="Filtrar meus decks, cor ou guilda..."
+            class="w-full pl-10 pr-8 py-2 bg-slate-900/90 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-slate-500 transition"
+          />
+          <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- 3. Botões de Filtro de Status -->
+        <div class="lg:col-span-3 flex lg:justify-end">
+          <div class="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800 w-full sm:w-auto justify-between sm:justify-start">
+            <button onclick="setFilter('all')" id="filter-all" class="filter-btn flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-700 text-white shadow">
+              Todas (32)
+            </button>
+            <button onclick="setFilter('filled')" id="filter-filled" class="filter-btn flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">
+              Com Decks (<span id="count-filled">0</span>)
+            </button>
+            <button onclick="setFilter('empty')" id="filter-empty" class="filter-btn flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">
+              Faltando (<span id="count-empty">32</span>)
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- Grid Principal das 32 Seções -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div id="sections-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      <!-- Os cards das 32 identidades serão injetados aqui via JavaScript -->
+    </div>
+
+    <!-- Estado Vazio quando a busca/filtro não encontra nada -->
+    <div id="empty-state" class="hidden text-center py-16 px-4">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-800/80 border border-slate-700 text-slate-400 mb-4">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+      <h3 class="text-lg font-bold text-white mb-1">Nenhuma seção encontrada</h3>
+      <p class="text-sm text-slate-400 max-w-md mx-auto">
+        Tente ajustar o termo de busca ou altere o filtro selecionado acima.
+      </p>
+    </div>
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="border-t border-slate-800/80 bg-[#090c11] py-5 px-4 text-center text-xs text-slate-500">
+    <p>Banco de cartas alimentado por <a href="https://scryfall.com" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:text-amber-400 underline">Scryfall API</a>. Seus decks são salvos automaticamente no navegador (<code class="text-slate-400">localStorage</code>).</p>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. DEFINIÇÃO DAS CORES E ÍCONES OFICIAIS DE MANA (MTG)
+    // =========================================================================
+    const MANA_DEFINITIONS = {
+      C: {
+        name: 'Colorless (Incolor)',
+        bg: '#cac5c0',
+        fg: '#151312',
+        accent: '#9e9892',
+        svg: `<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M12 2L20 12L12 22L4 12L12 2ZM12 6.8L7.8 12L12 17.2L16.2 12L12 6.8Z"/></svg>`
+      },
+      W: {
+        name: 'White (Branco)',
+        bg: '#f8f6d8',
+        fg: '#231f1a',
+        accent: '#f0e6a2',
+        svg: `<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><circle cx="12" cy="12" r="5"/><path d="M12 1.5L13.4 5.2H10.6L12 1.5ZM12 22.5L10.6 18.8H13.4L12 22.5ZM1.5 12L5.2 10.6V13.4L1.5 12ZM22.5 12L18.8 13.4V10.6L22.5 12ZM4.5 4.5L8.2 6.2L6.2 8.2L4.5 4.5ZM19.5 19.5L15.8 17.8L17.8 15.8L19.5 19.5ZM19.5 4.5L17.8 8.2L15.8 6.2L19.5 4.5ZM4.5 19.5L6.2 15.8L8.2 17.8L4.5 19.5Z"/></svg>`
+      },
+      U: {
+        name: 'Blue (Azul)',
+        bg: '#0e68ab',
+        fg: '#ffffff',
+        accent: '#3b9ae1',
+        svg: `<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M12 2.2C12 2.2 5.5 10.1 5.5 15.1C5.5 18.8 8.4 21.8 12 21.8C15.6 21.8 18.5 18.8 18.5 15.1C18.5 10.1 12 2.2 12 2.2ZM9.4 17.4C8.4 16.4 8.1 14.8 8.6 13.3C8.8 14.9 9.7 16.2 11.1 16.9C10.5 17.4 9.9 17.7 9.4 17.4Z"/></svg>`
+      },
+      B: {
+        name: 'Black (Preto)',
+        bg: '#2b2629',
+        fg: '#e2dce0',
+        accent: '#7c6f77',
+        svg: `<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M12 2.5C7.6 2.5 4.2 5.8 4.2 10.1C4.2 12.8 5.6 15.1 7.8 16.4V19.5C7.8 20.3 8.5 21 9.3 21H14.7C15.5 21 16.2 20.3 16.2 19.5V16.4C18.4 15.1 19.8 12.8 19.8 10.1C19.8 5.8 16.4 2.5 12 2.5ZM9.1 12.5C7.9 12.5 7 11.6 7 10.4C7 9.2 7.9 8.3 9.1 8.3C10.3 8.3 11.2 9.2 11.2 10.4C11.2 11.6 10.3 12.5 9.1 12.5ZM12 15.5L10.8 13.3H13.2L12 15.5ZM14.9 12.5C13.7 12.5 12.8 11.6 12.8 10.4C12.8 9.2 13.7 8.3 14.9 8.3C16.1 8.3 17 9.2 17 10.4C17 11.6 16.1 12.5 14.9 12.5Z"/></svg>`
+      },
+      R: {
+        name: 'Red (Vermelho)',
+        bg: '#d3202a',
+        fg: '#ffffff',
+        accent: '#f2575f',
+        svg: `<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M13.6 2.2C14.3 5.5 12.1 7.6 10.5 9.4C8.9 11.2 8.2 13.2 9.4 15.3C8.1 14.5 7.5 12.9 7.8 11.3C5.8 13.1 4.8 15.8 5.8 18.4C6.8 20.9 9.5 22.1 12.3 21.9C16.3 21.6 19.2 18.2 18.9 14.1C18.6 10.3 15.6 7.5 13.6 2.2ZM12.4 19.4C10.8 19.4 9.7 18.2 10.1 16.6C10.4 15.3 11.7 14.4 12.4 13.1C13.3 14.5 14.4 15.5 14.3 17.1C14.2 18.5 13.4 19.4 12.4 19.4Z"/></svg>`
+      },
+      G: {
+        name: 'Green (Verde)',
+        bg: '#00733e',
+        fg: '#ffffff',
+        accent: '#23b572',
+        svg: `<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M12 2.4C8.4 2.4 5.5 5.1 5.5 8.5C5.5 9.6 5.8 10.6 6.3 11.4C5.1 12.3 4.4 13.7 4.4 15.2C4.4 17.8 6.5 19.8 9.1 19.8H10.5V22H13.5V19.8H14.9C17.5 19.8 19.6 17.8 19.6 15.2C19.6 13.7 18.9 12.3 17.7 11.4C18.2 10.6 18.5 9.6 18.5 8.5C18.5 5.1 15.6 2.4 12 2.4Z"/></svg>`
+      }
+    };
+
+    // =========================================================================
+    // 2. TODAS AS 32 IDENTIDADES DE COR NA ORDEM EXATA SOLICITADA
+    // =========================================================================
+    const COMMANDER_SECTIONS = [
+      { id: 'colorless', title: 'Colorless', nickname: 'Incolor', colors: ['C'] },
+      { id: 'w', title: 'White', nickname: 'Mono-White', colors: ['W'] },
+      { id: 'u', title: 'Blue', nickname: 'Mono-Blue', colors: ['U'] },
+      { id: 'b', title: 'Black', nickname: 'Mono-Black', colors: ['B'] },
+      { id: 'r', title: 'Red', nickname: 'Mono-Red', colors: ['R'] },
+      { id: 'g', title: 'Green', nickname: 'Mono-Green', colors: ['G'] },
+
+      { id: 'wu', title: 'White Blue', nickname: 'Azorius', colors: ['W', 'U'] },
+      { id: 'wb', title: 'White Black', nickname: 'Orzhov', colors: ['W', 'B'] },
+      { id: 'wr', title: 'White Red', nickname: 'Boros', colors: ['W', 'R'] },
+      { id: 'wg', title: 'White Green', nickname: 'Selesnya', colors: ['W', 'G'] },
+      { id: 'ub', title: 'Blue Black', nickname: 'Dimir', colors: ['U', 'B'] },
+      { id: 'ur', title: 'Blue Red', nickname: 'Izzet', colors: ['U', 'R'] },
+      { id: 'ug', title: 'Blue Green', nickname: 'Simic', colors: ['U', 'G'] },
+      { id: 'br', title: 'Black Red', nickname: 'Rakdos', colors: ['B', 'R'] },
+      { id: 'bg', title: 'Black Green', nickname: 'Golgari', colors: ['B', 'G'] },
+      { id: 'rg', title: 'Red Green', nickname: 'Gruul', colors: ['R', 'G'] },
+
+      { id: 'wub', title: 'White Blue Black', nickname: 'Esper', colors: ['W', 'U', 'B'] },
+      { id: 'wur', title: 'White Blue Red', nickname: 'Jeskai', colors: ['W', 'U', 'R'] },
+      { id: 'wug', title: 'White Blue Green', nickname: 'Bant', colors: ['W', 'U', 'G'] },
+      { id: 'wbr', title: 'White Black Red', nickname: 'Mardu', colors: ['W', 'B', 'R'] },
+      { id: 'wbg', title: 'White Black Green', nickname: 'Abzan', colors: ['W', 'B', 'G'] },
+      { id: 'wrg', title: 'White Red Green', nickname: 'Naya', colors: ['W', 'R', 'G'] },
+      { id: 'ubr', title: 'Blue Black Red', nickname: 'Grixis', colors: ['U', 'B', 'R'] },
+      { id: 'ubg', title: 'Blue Black Green', nickname: 'Sultai', colors: ['U', 'B', 'G'] },
+      { id: 'urg', title: 'Blue Red Green', nickname: 'Temur', colors: ['U', 'R', 'G'] },
+      { id: 'brg', title: 'Black Red Green', nickname: 'Jund', colors: ['B', 'R', 'G'] },
+
+      { id: 'wubg', title: 'White Blue Black Green', nickname: 'Witch-Maw (Non-Red)', colors: ['W', 'U', 'B', 'G'] },
+      { id: 'wubr', title: 'White Blue Black Red', nickname: 'Yore-Tiller (Non-Green)', colors: ['W', 'U', 'B', 'R'] },
+      { id: 'wurg', title: 'White Blue Red Green', nickname: 'Ink-Treader (Non-Black)', colors: ['W', 'U', 'R', 'G'] },
+      { id: 'ubrg', title: 'Blue Black Red Green', nickname: 'Glint-Eye (Non-White)', colors: ['U', 'B', 'R', 'G'] },
+      { id: 'wbrg', title: 'White Black Red Green', nickname: 'Dune-Brood (Non-Blue)', colors: ['W', 'B', 'R', 'G'] },
+
+      { id: 'wubrg', title: 'White Blue Black Red Green', nickname: 'WUBRG / 5-Color', colors: ['W', 'U', 'B', 'R', 'G'] }
+    ];
+
+    // =========================================================================
+    // 3. ESTADO DA APLICAÇÃO E PERSISTÊNCIA
+    // =========================================================================
+    const STORAGE_KEY = 'mtg_commander_32_decks_v1';
+    let decksBySection = {};
+    let currentSearch = '';
+    let currentFilter = 'all'; // 'all' | 'filled' | 'empty'
+    let editingItem = null; // { sectionId, deckId }
+
+    // Cache e controle de debounce para Scryfall API
+    const scryfallCache = new Map();
+    const sectionCardResults = {}; // Armazena temporariamente resultados por seção para clique seguro
+    let globalCardResults = [];
+    let globalDebounceTimer = null;
+    const sectionDebounceTimers = {};
+
+    // Estado do Modal Obrigatório de Parceiro
+    let pendingPartnerSelection = null; // { sectionId, primaryCard, missingColors, partnerType }
+    let partnerModalResults = [];
+    let partnerDebounceTimer = null;
+
+    function normalizeDeckItem(item) {
+      if (typeof item === 'string') {
+        return {
+          id: 'deck_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          name: item,
+          partner: '',
+          imageUrl: '',
+          fullImageUrl: '',
+          manaCost: '',
+          typeLine: '',
+          scryfallUri: '',
+          createdAt: new Date().toISOString()
+        };
+      }
+      return {
+        id: item.id || ('deck_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+        name: item.name || 'Sem nome',
+        partner: item.partner || '',
+        imageUrl: item.imageUrl || '',
+        fullImageUrl: item.fullImageUrl || '',
+        manaCost: item.manaCost || '',
+        typeLine: item.typeLine || '',
+        scryfallUri: item.scryfallUri || '',
+        createdAt: item.createdAt || new Date().toISOString()
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          COMMANDER_SECTIONS.forEach(sec => {
+            const list = Array.isArray(parsed[sec.id]) ? parsed[sec.id] : [];
+            decksBySection[sec.id] = list.map(normalizeDeckItem);
+          });
+          return;
+        }
+      } catch (e) {
+        console.warn('Falha ao carregar decks salvos:', e);
+      }
+      COMMANDER_SECTIONS.forEach(sec => {
+        decksBySection[sec.id] = [];
+      });
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(decksBySection));
+      } catch (e) {
+        showToast('Erro ao salvar no navegador.', 'error');
+      }
+      updateDashboardStats();
+    }
+
+    // =========================================================================
+    // 4. AUXILIARES DE MANA, CORES E EXTRAÇÃO DE CARTAS SCRYFALL
+    // =========================================================================
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderManaPips(colors, sizeClass = 'w-5 h-5') {
+      const list = Array.isArray(colors) && colors.length > 0 ? colors : ['C'];
+      return list.map(code => {
+        const m = MANA_DEFINITIONS[code] || MANA_DEFINITIONS.C;
+        return `
+          <span
+            title="${m.name}"
+            style="background-color: ${m.bg}; color: ${m.fg};"
+            class="mana-pip ${sizeClass} rounded-full inline-flex items-center justify-center shrink-0 select-none"
+          >
+            ${m.svg}
+          </span>
+        `;
+      }).join('');
+    }
+
+    function getSectionGradient(colors) {
+      const list = Array.isArray(colors) && colors.length > 0 ? colors : ['C'];
+      if (list.length === 1) {
+        return MANA_DEFINITIONS[list[0]].accent;
+      }
+      const stops = list.map((c, idx) => {
+        const pct = Math.round((idx / (list.length - 1)) * 100);
+        return `${MANA_DEFINITIONS[c].accent} ${pct}%`;
+      });
+      return `linear-gradient(90deg, ${stops.join(', ')})`;
+    }
+
+    function mapColorIdentityToSection(colorIdentity) {
+      const colors = Array.isArray(colorIdentity) ? colorIdentity.map(c => c.toUpperCase()) : [];
+      if (colors.length === 0) {
+        return COMMANDER_SECTIONS[0]; // Colorless
+      }
+      const set = new Set(colors);
+      const found = COMMANDER_SECTIONS.find(sec => {
+        if (sec.id === 'colorless') return false;
+        if (sec.colors.length !== set.size) return false;
+        return sec.colors.every(c => set.has(c));
+      });
+      return found || COMMANDER_SECTIONS[0];
+    }
+
+    function extractScryfallCardData(card) {
+      const frontFace = Array.isArray(card.card_faces) && card.card_faces[0] ? card.card_faces[0] : card;
+      const artCrop =
+        card.image_uris?.art_crop ||
+        frontFace.image_uris?.art_crop ||
+        card.image_uris?.normal ||
+        frontFace.image_uris?.normal ||
+        '';
+      const fullImg =
+        card.image_uris?.normal ||
+        frontFace.image_uris?.normal ||
+        artCrop;
+      const manaCost = card.mana_cost || (Array.isArray(card.card_faces) ? card.card_faces[0]?.mana_cost : '') || '';
+      const colorIdentity = Array.isArray(card.color_identity) ? card.color_identity : [];
+      const oracleText = (
+        (card.oracle_text || '') + ' ' +
+        (Array.isArray(card.card_faces) ? card.card_faces.map(f => f.oracle_text || '').join(' ') : '')
+      ).toLowerCase();
+      const keywords = Array.isArray(card.keywords) ? card.keywords.map(k => k.toLowerCase()) : [];
+
+      let partnerMechanic = null;
+      if (oracleText.includes('choose a background')) {
+        partnerMechanic = 'background';
+      } else if (keywords.includes('friends forever') || oracleText.includes('friends forever')) {
+        partnerMechanic = 'friends_forever';
+      } else if (oracleText.includes("doctor's companion")) {
+        partnerMechanic = 'doctors_companion';
+      } else if ((card.type_line || '').toLowerCase().includes('time lord doctor')) {
+        partnerMechanic = 'doctor';
+      } else if (keywords.includes('partner with') || oracleText.includes('partner with')) {
+        partnerMechanic = 'partner_with';
+      } else if (keywords.includes('partner') || /\bpartner\b/.test(oracleText)) {
+        partnerMechanic = 'partner';
+      }
+
+      return {
+        name: card.name,
+        imageUrl: artCrop,
+        fullImageUrl: fullImg,
+        manaCost: manaCost,
+        typeLine: card.type_line || '',
+        scryfallUri: card.scryfall_uri || '',
+        colorIdentity: colorIdentity,
+        partnerMechanic: partnerMechanic
+      };
+    }
+
+    // Verifica se a identidade de cor do card bate exatamente com a seção alvo
+    function doesCardMatchSectionExact(cardColorIdentity, section) {
+      const cardSet = new Set((cardColorIdentity || []).map(c => c.toUpperCase()));
+      if (section.id === 'colorless') {
+        return cardSet.size === 0;
+      }
+      if (cardSet.size !== section.colors.length) return false;
+      return section.colors.every(c => cardSet.has(c));
+    }
+
+    // Calcula quais cores da seção ainda faltam no comandante escolhido
+    function getMissingColorsForSection(cardColorIdentity, section) {
+      if (section.id === 'colorless') return [];
+      const cardSet = new Set((cardColorIdentity || []).map(c => c.toUpperCase()));
+      return section.colors.filter(c => !cardSet.has(c));
+    }
+
+    // =========================================================================
+    // 5. INTEGRAÇÃO COM A API SCRYFALL & PARCEIROS OBRIGATÓRIOS
+    // =========================================================================
+    async function fetchScryfallCards(query) {
+      if (scryfallCache.has(query)) {
+        return scryfallCache.get(query);
+      }
+      const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(query)}&order=edhrec&unique=cards`;
+      const response = await fetch(url);
+      if (!response.ok) {
+        if (response.status === 404) {
+          scryfallCache.set(query, []);
+          return [];
+        }
+        throw new Error(`Scryfall HTTP ${response.status}`);
+      }
+      const data = await response.json();
+      const results = (data.data || []).slice(0, 15).map(extractScryfallCardData);
+      scryfallCache.set(query, results);
+      return results;
+    }
+
+    // Busca nas seções individuais (inclui comandantes exatos OU comandantes com parceiro subconjunto da seção)
+    function handleSectionInput(sectionId, value) {
+      const dropdown = document.getElementById(`dropdown-${sectionId}`);
+      const spinner = document.getElementById(`spinner-${sectionId}`);
+      if (!dropdown) return;
+
+      const term = value.trim();
+      clearTimeout(sectionDebounceTimers[sectionId]);
+
+      if (term.length < 2) {
+        dropdown.classList.add('hidden');
+        if (spinner) spinner.classList.add('hidden');
+        return;
+      }
+
+      if (spinner) spinner.classList.remove('hidden');
+
+      sectionDebounceTimers[sectionId] = setTimeout(async () => {
+        try {
+          const section = COMMANDER_SECTIONS.find(s => s.id === sectionId);
+          const idTag = section.id === 'colorless' ? 'c' : section.colors.join('').toLowerCase();
+
+          let query;
+          if (section.colors.length <= 1) {
+            query = `is:commander id=${idTag} (${term})`;
+          } else {
+            // Permite comandantes exatos daquela identidade OU comandantes com mecânica de parceria nas cores da seção
+            query = `is:commander (id=${idTag} or (id<=${idTag} (o:"partner" or o:"choose a background" or o:"friends forever" or o:"doctor's companion" or t:"time lord doctor"))) (${term})`;
+          }
+
+          const cards = await fetchScryfallCards(query);
+          sectionCardResults[sectionId] = cards;
+
+          if (cards.length === 0) {
+            dropdown.innerHTML = `
+              <div class="p-3 text-xs text-slate-400 text-center">
+                Nenhum comandante encontrado para "<span class="text-slate-200 font-medium">${escapeHTML(term)}</span>".<br/>
+                <span class="text-[11px] text-slate-500">Pressione Enter para adicionar manualmente.</span>
+              </div>
+            `;
+          } else {
+            dropdown.innerHTML = cards.map((card, idx) => {
+              const needsPartner = !doesCardMatchSectionExact(card.colorIdentity, section);
+              return `
+                <button
+                  type="button"
+                  onclick="selectCardForSection('${sectionId}', ${idx})"
+                  class="w-full text-left p-2.5 hover:bg-slate-800/90 transition flex items-center gap-2.5 border-b border-slate-800/60 last:border-none"
+                >
+                  ${card.imageUrl
+                    ? `<img src="${card.imageUrl}" alt="${escapeHTML(card.name)}" class="w-11 h-8 rounded object-cover border border-slate-700 shrink-0 bg-slate-950" />`
+                    : `<div class="w-11 h-8 rounded bg-slate-800 shrink-0"></div>`
+                  }
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <span class="text-xs font-bold text-white truncate">${escapeHTML(card.name)}</span>
+                      <div class="flex items-center gap-0.5 shrink-0">
+                        ${renderManaPips(card.colorIdentity.length ? card.colorIdentity : ['C'], 'w-3.5 h-3.5')}
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 mt-0.5">
+                      <span class="text-[11px] text-slate-400 truncate">${escapeHTML(card.typeLine)}</span>
+                      ${needsPartner
+                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">+ Parceiro</span>`
+                        : ''
+                      }
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('');
+          }
+
+          dropdown.classList.remove('hidden');
+        } catch (err) {
+          console.error('Erro Scryfall seção:', err);
+          dropdown.innerHTML = `<div class="p-3 text-xs text-rose-400 text-center">Falha ao consultar Scryfall. Pressione Enter para adicionar manualmente.</div>`;
+          dropdown.classList.remove('hidden');
+        } finally {
+          if (spinner) spinner.classList.add('hidden');
+        }
+      }, 320);
+    }
+
+    // Seleciona um comandante da lista da seção: adiciona direto ou exige parceiro se faltarem cores
+    function selectCardForSection(sectionId, cardIndex) {
+      const section = COMMANDER_SECTIONS.find(s => s.id === sectionId);
+      const card = (sectionCardResults[sectionId] || [])[cardIndex];
+      if (!section || !card) return;
+
+      const dropdown = document.getElementById(`dropdown-${sectionId}`);
+      if (dropdown) dropdown.classList.add('hidden');
+
+      const missingColors = getMissingColorsForSection(card.colorIdentity, section);
+
+      if (missingColors.length === 0) {
+        addDeckObjectToSection(sectionId, {
+          name: card.name,
+          partner: '',
+          imageUrl: card.imageUrl,
+          fullImageUrl: card.fullImageUrl,
+          manaCost: card.manaCost,
+          typeLine: card.typeLine,
+          scryfallUri: card.scryfallUri
+        });
+        const input = document.getElementById(`input-${sectionId}`);
+        if (input) input.value = '';
+      } else {
+        openPartnerModal(section, card, missingColors);
+      }
+    }
+
+    // Abre o modal obrigatório para escolher o parceiro que fecha as cores da seção
+    function openPartnerModal(section, primaryCard, missingColors) {
+      pendingPartnerSelection = {
+        sectionId: section.id,
+        primaryCard: primaryCard,
+        missingColors: missingColors
+      };
+
+      const modal = document.getElementById('partner-modal');
+      const imgEl = document.getElementById('partner-primary-img');
+      const nameEl = document.getElementById('partner-primary-name');
+      const targetSecEl = document.getElementById('partner-target-sec-name');
+      const missingPipsEl = document.getElementById('partner-missing-pips');
+      const searchInput = document.getElementById('partner-search-input');
+
+      if (imgEl) imgEl.src = primaryCard.imageUrl || 'https://placehold.co/120x90/1e293b/94a3b8?text=MTG';
+      if (nameEl) nameEl.textContent = primaryCard.name;
+      if (targetSecEl) targetSecEl.textContent = `${section.title} (${section.nickname})`;
+      if (missingPipsEl) missingPipsEl.innerHTML = renderManaPips(missingColors, 'w-5 h-5');
+      if (searchInput) searchInput.value = '';
+
+      modal.classList.remove('hidden');
+      handlePartnerModalSearch('');
+      setTimeout(() => searchInput && searchInput.focus(), 60);
+    }
+
+    function closePartnerModal() {
+      const modal = document.getElementById('partner-modal');
+      if (modal) modal.classList.add('hidden');
+      pendingPartnerSelection = null;
+    }
+
+    function handlePartnerModalSearch(term) {
+      if (!pendingPartnerSelection) return;
+      const listEl = document.getElementById('partner-results-list');
+      const spinner = document.getElementById('partner-search-spinner');
+      clearTimeout(partnerDebounceTimer);
+
+      if (spinner) spinner.classList.remove('hidden');
+
+      partnerDebounceTimer = setTimeout(async () => {
+        try {
+          if (!pendingPartnerSelection) return;
+          const { sectionId, primaryCard, missingColors } = pendingPartnerSelection;
+          const section = COMMANDER_SECTIONS.find(s => s.id === sectionId);
+          const maxIdTag = section.colors.join('').toLowerCase();
+          const reqIdTag = missingColors.join('').toLowerCase();
+
+          // Define a mecânica compatível com o comandante principal
+          let mechanicFilter = '(o:"partner" -o:"partner with")';
+          if (primaryCard.partnerMechanic === 'background') {
+            mechanicFilter = 't:background';
+          } else if (primaryCard.partnerMechanic === 'friends_forever') {
+            mechanicFilter = 'o:"friends forever"';
+          } else if (primaryCard.partnerMechanic === 'doctor') {
+            mechanicFilter = 'o:"doctor\'s companion"';
+          } else if (primaryCard.partnerMechanic === 'doctors_companion') {
+            mechanicFilter = 't:"time lord doctor"';
+          } else if (primaryCard.partnerMechanic === 'partner_with') {
+            mechanicFilter = 'o:"partner with"';
+          }
+
+          const textPart = term.trim() ? ` (${term.trim()})` : '';
+          const query = `${mechanicFilter} id>=${reqIdTag} id<=${maxIdTag}${textPart}`;
+
+          const results = await fetchScryfallCards(query);
+          // Filtra para não repetir o próprio comandante principal
+          partnerModalResults = results.filter(c => c.name !== primaryCard.name);
+
+          if (partnerModalResults.length === 0) {
+            listEl.innerHTML = `
+              <div class="p-4 text-xs text-slate-400 text-center">
+                Nenhum parceiro compatível encontrado com as cores faltantes (${missingColors.join(', ')}).
+              </div>
+            `;
+          } else {
+            listEl.innerHTML = partnerModalResults.map((pCard, idx) => `
+              <button
+                type="button"
+                onclick="confirmPartnerSelection(${idx})"
+                class="w-full text-left p-3 hover:bg-slate-800/90 transition flex items-center gap-3"
+              >
+                ${pCard.imageUrl
+                  ? `<img src="${pCard.imageUrl}" alt="${escapeHTML(pCard.name)}" class="w-12 h-9 rounded-lg object-cover border border-slate-700 shrink-0 bg-slate-950" />`
+                  : `<div class="w-12 h-9 rounded-lg bg-slate-800 shrink-0"></div>`
+                }
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHTML(pCard.name)}</span>
+                    <div class="flex items-center gap-1 shrink-0">
+                      ${renderManaPips(pCard.colorIdentity.length ? pCard.colorIdentity : ['C'], 'w-4 h-4')}
+                    </div>
+                  </div>
+                  <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHTML(pCard.typeLine)}</p>
+                </div>
+              </button>
+            `).join('');
+          }
+        } catch (err) {
+          console.error('Erro ao buscar parceiros:', err);
+          if (listEl) {
+            listEl.innerHTML = `<div class="p-4 text-xs text-rose-400 text-center">Erro ao consultar parceiros no Scryfall.</div>`;
+          }
+        } finally {
+          if (spinner) spinner.classList.add('hidden');
+        }
+      }, 280);
+    }
+
+    function confirmPartnerSelection(partnerIdx) {
+      if (!pendingPartnerSelection) return;
+      const partnerCard = partnerModalResults[partnerIdx];
+      if (!partnerCard) return;
+
+      const { sectionId, primaryCard } = pendingPartnerSelection;
+
+      addDeckObjectToSection(sectionId, {
+        name: primaryCard.name,
+        partner: partnerCard.name,
+        imageUrl: primaryCard.imageUrl,
+        fullImageUrl: primaryCard.fullImageUrl,
+        manaCost: primaryCard.manaCost,
+        typeLine: primaryCard.typeLine,
+        scryfallUri: primaryCard.scryfallUri
+      });
+
+      const input = document.getElementById(`input-${sectionId}`);
+      if (input) input.value = '';
+
+      closePartnerModal();
+    }
+
+    // =========================================================================
+    // 6. BUSCA GLOBAL NO CABEÇALHO, CRUD DOS DECKS E MODAL DE CARTA
+    // =========================================================================
+    function handleGlobalScryfallInput(value) {
+      const dropdown = document.getElementById('global-scryfall-dropdown');
+      const spinner = document.getElementById('global-scryfall-spinner');
+      if (!dropdown) return;
+
+      const term = value.trim();
+      clearTimeout(globalDebounceTimer);
+
+      if (term.length < 2) {
+        dropdown.classList.add('hidden');
+        if (spinner) spinner.classList.add('hidden');
+        return;
+      }
+
+      if (spinner) spinner.classList.remove('hidden');
+
+      globalDebounceTimer = setTimeout(async () => {
+        try {
+          const cards = await fetchScryfallCards(`is:commander (${term})`);
+          globalCardResults = cards;
+
+          if (cards.length === 0) {
+            dropdown.innerHTML = `<div class="p-3.5 text-xs text-slate-400 text-center">Nenhum comandante encontrado para "${escapeHTML(term)}".</div>`;
+          } else {
+            dropdown.innerHTML = cards.map((card, idx) => {
+              const targetSec = mapColorIdentityToSection(card.colorIdentity);
+              return `
+                <button
+                  type="button"
+                  onclick="selectGlobalCard(${idx})"
+                  class="w-full text-left p-2.5 hover:bg-slate-800/90 transition flex items-center gap-3"
+                >
+                  ${card.imageUrl
+                    ? `<img src="${card.imageUrl}" alt="${escapeHTML(card.name)}" class="w-12 h-9 rounded-lg object-cover border border-slate-700 shrink-0 bg-slate-950" />`
+                    : `<div class="w-12 h-9 rounded-lg bg-slate-800 shrink-0"></div>`
+                  }
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHTML(card.name)}</span>
+                      <div class="flex items-center gap-1 shrink-0">
+                        ${renderManaPips(targetSec.colors, 'w-4 h-4')}
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 mt-0.5">
+                      <span class="text-[11px] text-slate-400 truncate">${escapeHTML(card.typeLine)}</span>
+                      <span class="text-[10px] font-semibold text-amber-300 shrink-0">→ ${targetSec.title}</span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('');
+          }
+          dropdown.classList.remove('hidden');
+        } catch (err) {
+          console.error('Erro busca global Scryfall:', err);
+          dropdown.innerHTML = `<div class="p-3 text-xs text-rose-400 text-center">Erro ao pesquisar no Scryfall.</div>`;
+          dropdown.classList.remove('hidden');
+        } finally {
+          if (spinner) spinner.classList.add('hidden');
+        }
+      }, 320);
+    }
+
+    function selectGlobalCard(idx) {
+      const card = globalCardResults[idx];
+      if (!card) return;
+
+      const targetSec = mapColorIdentityToSection(card.colorIdentity);
+      addDeckObjectToSection(targetSec.id, {
+        name: card.name,
+        partner: '',
+        imageUrl: card.imageUrl,
+        fullImageUrl: card.fullImageUrl,
+        manaCost: card.manaCost,
+        typeLine: card.typeLine,
+        scryfallUri: card.scryfallUri
+      });
+
+      const input = document.getElementById('global-scryfall-input');
+      const dropdown = document.getElementById('global-scryfall-dropdown');
+      if (input) input.value = '';
+      if (dropdown) dropdown.classList.add('hidden');
+
+      // Rola suavemente até a seção onde o deck foi adicionado e aplica destaque
+      setTimeout(() => {
+        const cardEl = document.getElementById(`section-card-${targetSec.id}`);
+        if (cardEl) {
+          cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          cardEl.classList.remove('section-highlight');
+          void cardEl.offsetWidth;
+          cardEl.classList.add('section-highlight');
+        }
+      }, 100);
+    }
+
+    function addDeckObjectToSection(sectionId, deckData) {
+      const section = COMMANDER_SECTIONS.find(s => s.id === sectionId);
+      if (!section) return;
+
+      const newDeck = normalizeDeckItem(deckData);
+      decksBySection[sectionId] = decksBySection[sectionId] || [];
+      decksBySection[sectionId].push(newDeck);
+
+      saveState();
+      renderSections();
+      showToast(`"${newDeck.name}" adicionado em ${section.title}!`, 'success');
+    }
+
+    function addDeck(sectionId, event) {
+      if (event) event.preventDefault();
+      const input = document.getElementById(`input-${sectionId}`);
+      const dropdown = document.getElementById(`dropdown-${sectionId}`);
+      if (dropdown) dropdown.classList.add('hidden');
+      if (!input) return;
+
+      const name = input.value.trim();
+      if (!name) {
+        showToast('Digite o nome do comandante ou deck.', 'error');
+        input.focus();
+        return;
+      }
+
+      addDeckObjectToSection(sectionId, { name });
+      input.value = '';
+    }
+
+    function startEdit(sectionId, deckId) {
+      editingItem = { sectionId, deckId };
+      renderSections();
+      setTimeout(() => {
+        const input = document.getElementById(`edit-input-${deckId}`);
+        if (input) {
+          input.focus();
+          input.select();
+        }
+      }, 30);
+    }
+
+    function cancelEdit() {
+      editingItem = null;
+      renderSections();
+    }
+
+    function saveEdit(sectionId, deckId, event) {
+      if (event) event.preventDefault();
+      const nameInput = document.getElementById(`edit-input-${deckId}`);
+      const partnerInput = document.getElementById(`edit-partner-${deckId}`);
+      if (!nameInput) return;
+
+      const newName = nameInput.value.trim();
+      if (!newName) {
+        showToast('O nome do deck não pode ficar vazio.', 'error');
+        return;
+      }
+
+      const list = decksBySection[sectionId] || [];
+      const deck = list.find(d => d.id === deckId);
+      if (deck) {
+        deck.name = newName;
+        deck.partner = partnerInput ? partnerInput.value.trim() : deck.partner;
+      }
+
+      editingItem = null;
+      saveState();
+      renderSections();
+      showToast('Deck atualizado!', 'success');
+    }
+
+    function deleteDeck(sectionId, deckId) {
+      const list = decksBySection[sectionId] || [];
+      const idx = list.findIndex(d => d.id === deckId);
+      if (idx === -1) return;
+
+      const removedName = list[idx].name;
+      list.splice(idx, 1);
+
+      saveState();
+      renderSections();
+      showToast(`"${removedName}" removido.`, 'info');
+    }
+
+    function openCardModal(sectionId, deckId) {
+      const deck = (decksBySection[sectionId] || []).find(d => d.id === deckId);
+      if (!deck) return;
+
+      const modal = document.getElementById('card-modal');
+      const titleEl = document.getElementById('modal-card-title');
+      const typeEl = document.getElementById('modal-card-type');
+      const imgEl = document.getElementById('modal-card-image');
+      const partnerEl = document.getElementById('modal-card-partner');
+      const linkEl = document.getElementById('modal-scryfall-link');
+
+      titleEl.textContent = deck.name;
+      typeEl.textContent = deck.typeLine || 'Commander Deck';
+      imgEl.src = deck.fullImageUrl || deck.imageUrl || `https://placehold.co/488x680/1e293b/e2e8f0?text=${encodeURIComponent(deck.name)}`;
+
+      if (deck.partner) {
+        partnerEl.textContent = `Parceiro / Background: ${deck.partner}`;
+        partnerEl.classList.remove('hidden');
+      } else {
+        partnerEl.classList.add('hidden');
+      }
+
+      linkEl.href = deck.scryfallUri || `https://scryfall.com/search?q=${encodeURIComponent(deck.name)}`;
+      modal.classList.remove('hidden');
+    }
+
+    function closeCardModal() {
+      const modal = document.getElementById('card-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    // Fecha dropdowns abertos ao clicar fora
+    document.addEventListener('click', (e) => {
+      const globalWrap = document.getElementById('global-scryfall-wrapper');
+      const globalDrop = document.getElementById('global-scryfall-dropdown');
+      if (globalWrap && globalDrop && !globalWrap.contains(e.target)) {
+        globalDrop.classList.add('hidden');
+      }
+
+      const exportWrap = document.getElementById('export-menu-wrapper');
+      const exportMenu = document.getElementById('export-dropdown-menu');
+      if (exportWrap && exportMenu && !exportWrap.contains(e.target)) {
+        exportMenu.classList.add('hidden');
+      }
+
+      if (!e.target.closest('.section-input-wrapper')) {
+        document.querySelectorAll('.section-autocomplete-dropdown').forEach(el => {
+          el.classList.add('hidden');
+        });
+      }
+    });
+
+    // =========================================================================
+    // 7. BUSCA INTERNA, FILTROS E DASHBOARD
+    // =========================================================================
+    function handleSearch(value) {
+      currentSearch = value.trim().toLowerCase();
+      const clearBtn = document.getElementById('clear-search-btn');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', currentSearch.length === 0);
+      }
+      renderSections();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('search-input');
+      if (input) input.value = '';
+      handleSearch('');
+    }
+
+    function setFilter(filterType) {
+      currentFilter = filterType;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('bg-slate-700', 'text-white', 'shadow');
+        btn.classList.add('text-slate-400');
+      });
+      const activeBtn = document.getElementById(`filter-${filterType}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-slate-700', 'text-white', 'shadow');
+        activeBtn.classList.remove('text-slate-400');
+      }
+      renderSections();
+    }
+
+    function updateDashboardStats() {
+      let totalDecks = 0;
+      let filledCount = 0;
+
+      COMMANDER_SECTIONS.forEach(sec => {
+        const count = (decksBySection[sec.id] || []).length;
+        totalDecks += count;
+        if (count > 0) filledCount++;
+      });
+
+      const emptyCount = COMMANDER_SECTIONS.length - filledCount;
+      const pct = Math.round((filledCount / COMMANDER_SECTIONS.length) * 100);
+
+      const totalEl = document.getElementById('total-decks-count');
+      const compEl = document.getElementById('completed-colors-count');
+      const barEl = document.getElementById('progress-bar');
+      const filledFilterEl = document.getElementById('count-filled');
+      const emptyFilterEl = document.getElementById('count-empty');
+
+      if (totalEl) totalEl.textContent = totalDecks;
+      if (compEl) compEl.textContent = `${filledCount} / 32`;
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (filledFilterEl) filledFilterEl.textContent = filledCount;
+      if (emptyFilterEl) emptyFilterEl.textContent = emptyCount;
+    }
+
+    // =========================================================================
+    // 8. RENDERIZAÇÃO DAS 32 SEÇÕES DE IDENTIDADE DE COR
+    // =========================================================================
+    function renderSections() {
+      const grid = document.getElementById('sections-grid');
+      const emptyState = document.getElementById('empty-state');
+      if (!grid) return;
+
+      let visibleSectionsCount = 0;
+
+      const htmlParts = COMMANDER_SECTIONS.map(sec => {
+        const decks = decksBySection[sec.id] || [];
+        const hasDecks = decks.length > 0;
+
+        if (currentFilter === 'filled' && !hasDecks) return '';
+        if (currentFilter === 'empty' && hasDecks) return '';
+
+        if (currentSearch) {
+          const matchTitle = sec.title.toLowerCase().includes(currentSearch);
+          const matchNick = sec.nickname.toLowerCase().includes(currentSearch);
+          const matchDeck = decks.some(d =>
+            d.name.toLowerCase().includes(currentSearch) ||
+            (d.partner && d.partner.toLowerCase().includes(currentSearch))
+          );
+          if (!matchTitle && !matchNick && !matchDeck) return '';
+        }
+
+        visibleSectionsCount++;
+        const topGradient = getSectionGradient(sec.colors);
+
+        const decksHTML = decks.map(deck => {
+          const isEditing = editingItem && editingItem.sectionId === sec.id && editingItem.deckId === deck.id;
+
+          if (isEditing) {
+            return `
+              <form onsubmit="saveEdit('${sec.id}', '${deck.id}', event)" class="p-2.5 rounded-xl bg-slate-900 border border-amber-500/60 space-y-2">
+                <input
+                  type="text"
+                  id="edit-input-${deck.id}"
+                  value="${escapeHTML(deck.name)}"
+                  placeholder="Nome do Comandante / Deck"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-amber-400"
+                />
+                <input
+                  type="text"
+                  id="edit-partner-${deck.id}"
+                  value="${escapeHTML(deck.partner || '')}"
+                  placeholder="Parceiro / Background / Notas (opcional)"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-200 placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                />
+                <div class="flex items-center justify-end gap-1.5">
+                  <button type="button" onclick="cancelEdit()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-medium transition">
+                    Cancelar
+                  </button>
+                  <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition">
+                    Salvar
+                  </button>
+                </div>
+              </form>
+            `;
+          }
+
+          return `
+            <div class="group flex items-center justify-between gap-2.5 p-2 rounded-xl bg-slate-900/80 hover:bg-slate-900 border border-slate-800/90 hover:border-slate-700 transition">
+              <div onclick="openCardModal('${sec.id}', '${deck.id}')" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                ${deck.imageUrl
+                  ? `<img src="${deck.imageUrl}" alt="${escapeHTML(deck.name)}" class="w-11 h-8 rounded-lg object-cover border border-slate-700/80 shrink-0 bg-slate-950" onerror="this.style.display='none'" />`
+                  : `<span class="w-2.5 h-2.5 rounded-full shrink-0 ml-1" style="background-color: ${MANA_DEFINITIONS[sec.colors[0]].accent};"></span>`
+                }
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs sm:text-sm font-semibold text-slate-100 group-hover:text-amber-300 truncate transition">
+                    ${escapeHTML(deck.name)}
+                  </p>
+                  ${deck.partner ? `
+                    <p class="text-[11px] text-amber-300/90 truncate">
+                      + ${escapeHTML(deck.partner)}
+                    </p>
+                  ` : ''}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
+                <button
+                  type="button"
+                  onclick="startEdit('${sec.id}', '${deck.id}')"
+                  title="Editar nome ou parceiro"
+                  class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-amber-300 transition"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onclick="deleteDeck('${sec.id}', '${deck.id}')"
+                  title="Remover deck"
+                  class="p-1.5 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 transition"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <section
+            id="section-card-${sec.id}"
+            class="bg-[#131824] border ${hasDecks ? 'border-slate-700/90' : 'border-slate-800/80'} rounded-2xl overflow-visible flex flex-col justify-between shadow-lg transition hover:border-slate-700"
+          >
+            <div>
+              <!-- Barra Superior com o Gradiente das Manas -->
+              <div class="h-1.5 w-full rounded-t-2xl" style="background: ${topGradient};"></div>
+
+              <!-- Cabeçalho da Identidade de Cor -->
+              <div class="p-4 pb-3 flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5 mb-2">
+                    ${renderManaPips(sec.colors, 'w-5 h-5')}
+                  </div>
+                  <h2 class="text-base font-bold text-white leading-tight">${sec.title}</h2>
+                  <p class="text-xs text-slate-400 mt-0.5">${sec.nickname}</p>
+                </div>
+
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                  hasDecks
+                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                    : 'bg-slate-800/90 text-slate-400 border border-slate-700/70'
+                }">
+                  ${decks.length} ${decks.length === 1 ? 'deck' : 'decks'}
+                </span>
+              </div>
+
+              <!-- Lista de Decks Adicionados nesta Identidade -->
+              <div class="px-4 space-y-2 ${hasDecks ? 'mb-3' : ''}">
+                ${decksHTML}
+              </div>
+            </div>
+
+            <!-- Formulário de Adição / Pesquisa Scryfall abaixo da Seção -->
+            <div class="p-4 pt-2 mt-auto">
+              <form onsubmit="addDeck('${sec.id}', event)" class="relative section-input-wrapper flex items-center gap-2">
+                <div class="relative flex-1">
+                  <input
+                    type="text"
+                    id="input-${sec.id}"
+                    oninput="handleSectionInput('${sec.id}', this.value)"
+                    onfocus="if(this.value.trim().length >= 2) handleSectionInput('${sec.id}', this.value)"
+                    placeholder="Buscar comandante ou digitar..."
+                    autocomplete="off"
+                    class="w-full bg-slate-950/90 border border-slate-800 focus:border-amber-500/60 rounded-xl pl-3 pr-8 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none transition"
+                  />
+                  <div id="spinner-${sec.id}" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2">
+                    <svg class="animate-spin h-3.5 w-3.5 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                  </div>
+
+                  <!-- Dropdown Autocomplete Scryfall da Seção -->
+                  <div
+                    id="dropdown-${sec.id}"
+                    class="section-autocomplete-dropdown hidden absolute left-0 right-0 bottom-full mb-1.5 bg-[#161d2c] border border-slate-700 rounded-xl shadow-2xl max-h-60 overflow-y-auto z-40"
+                  ></div>
+                </div>
+
+                <button
+                  type="submit"
+                  title="Adicionar item manualmente"
+                  class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-amber-500 text-slate-200 hover:text-slate-950 font-semibold text-xs transition shrink-0 flex items-center gap-1"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  <span class="hidden sm:inline">Add</span>
+                </button>
+              </form>
+            </div>
+          </section>
+        `;
+      });
+
+      grid.innerHTML = htmlParts.join('');
+      if (emptyState) {
+        emptyState.classList.toggle('hidden', visibleSectionsCount > 0);
+      }
+      updateDashboardStats();
+    }
+
+    // =========================================================================
+    // 9. EXPORTAR (PDF, JPG E JSON) E IMPORTAR BACKUP
+    // =========================================================================
+    function toggleExportMenu() {
+      const menu = document.getElementById('export-dropdown-menu');
+      if (menu) menu.classList.toggle('hidden');
+    }
+
+    // Converte URL externa em DataURL via fetch/canvas para evitar bloqueio CORS no html2canvas
+    async function imageUrlToDataUrl(url) {
+      if (!url) return '';
+      try {
+        const resp = await fetch(url, { mode: 'cors' });
+        const blob = await resp.blob();
+        return await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result || '');
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(blob);
+        });
+      } catch (e) {
+        return '';
+      }
+    }
+
+    // Gera um infográfico visual limpo e completo com todos os decks adicionados e exporta como JPG ou PDF
+    async function exportAsVisual(format) {
+      const menu = document.getElementById('export-dropdown-menu');
+      if (menu) menu.classList.add('hidden');
+
+      let totalDecks = 0;
+      let filledCount = 0;
+      COMMANDER_SECTIONS.forEach(sec => {
+        const len = (decksBySection[sec.id] || []).length;
+        totalDecks += len;
+        if (len > 0) filledCount++;
+      });
+
+      if (totalDecks === 0) {
+        showToast('Adicione pelo menos um deck antes de exportar PDF ou JPG.', 'error');
+        return;
+      }
+
+      if (typeof html2canvas === 'undefined') {
+        showToast('Biblioteca de imagem ainda carregando. Tente novamente.', 'error');
+        return;
+      }
+
+      showToast(`Gerando arquivo ${format.toUpperCase()} com seus decks...`, 'info');
+
+      // Pré-carrega miniaturas dos decks como DataURL para renderização garantida
+      const imageCache = new Map();
+      const urlsToLoad = [];
+      COMMANDER_SECTIONS.forEach(sec => {
+        (decksBySection[sec.id] || []).forEach(deck => {
+          if (deck.imageUrl && !imageCache.has(deck.imageUrl)) {
+            imageCache.set(deck.imageUrl, '');
+            urlsToLoad.push(deck.imageUrl);
+          }
+        });
+      });
+
+      await Promise.all(urlsToLoad.map(async (u) => {
+        const dataUrl = await imageUrlToDataUrl(u);
+        imageCache.set(u, dataUrl);
+      }));
+
+      // Monta container offscreen estilizado para captura de alta definição
+      const exportContainer = document.createElement('div');
+      exportContainer.style.position = 'fixed';
+      exportContainer.style.left = '-9999px';
+      exportContainer.style.top = '0';
+      exportContainer.style.width = '1440px';
+      exportContainer.style.backgroundColor = '#0b0e14';
+      exportContainer.style.color = '#e2e8f0';
+      exportContainer.style.padding = '36px';
+      exportContainer.style.fontFamily = "'Inter', sans-serif";
+
+      const dateFormatted = new Date().toLocaleDateString('pt-BR');
+      const pct = Math.round((filledCount / 32) * 100);
+
+      const sectionsWithDecks = COMMANDER_SECTIONS.filter(sec => (decksBySection[sec.id] || []).length > 0);
+
+      exportContainer.innerHTML = `
+        <div style="border-bottom: 1px solid #1e293b; padding-bottom: 22px; margin-bottom: 26px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-size: 28px; font-weight: 800; color: #ffffff; letter-spacing: -0.02em;">
+              MTG Commander — Meus Decks
+            </div>
+            <div style="font-size: 13px; color: #94a3b8; margin-top: 4px;">
+              Gerado em ${dateFormatted} • Desafio das 32 Identidades de Cor
+            </div>
+          </div>
+          <div style="display: flex; gap: 14px;">
+            <div style="background: #131824; border: 1px solid #334155; border-radius: 12px; padding: 10px 18px; text-align: center;">
+              <div style="font-size: 10px; text-transform: uppercase; color: #94a3b8; font-weight: 700;">Total de Decks</div>
+              <div style="font-size: 22px; font-weight: 800; color: #ffffff;">${totalDecks}</div>
+            </div>
+            <div style="background: #131824; border: 1px solid #334155; border-radius: 12px; padding: 10px 18px; text-align: center;">
+              <div style="font-size: 10px; text-transform: uppercase; color: #94a3b8; font-weight: 700;">Cores Completas</div>
+              <div style="font-size: 22px; font-weight: 800; color: #fbbf24;">${filledCount} / 32 (${pct}%)</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;">
+          ${sectionsWithDecks.map(sec => {
+            const decks = decksBySection[sec.id] || [];
+            const topGradient = getSectionGradient(sec.colors);
+            return `
+              <div style="background: #131824; border: 1px solid #334155; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
+                <div style="height: 6px; width: 100%; background: ${topGradient};"></div>
+                <div style="padding: 14px;">
+                  <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px;">
+                    <div>
+                      <div style="display: flex; gap: 5px; margin-bottom: 5px;">
+                        ${renderManaPips(sec.colors, 'w-5 h-5')}
+                      </div>
+                      <div style="font-size: 15px; font-weight: 700; color: #ffffff;">${sec.title}</div>
+                      <div style="font-size: 11px; color: #94a3b8;">${sec.nickname}</div>
+                    </div>
+                    <span style="background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0;">
+                      ${decks.length} ${decks.length === 1 ? 'deck' : 'decks'}
+                    </span>
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 8px;">
+                    ${decks.map(deck => {
+                      const imgData = deck.imageUrl ? imageCache.get(deck.imageUrl) : '';
+                      return `
+                        <div style="display: flex; align-items: center; gap: 10px; background: #090d16; border: 1px solid #1e293b; border-radius: 9px; padding: 8px 10px;">
+                          ${imgData
+                            ? `<img src="${imgData}" style="width: 44px; height: 33px; border-radius: 6px; object-fit: cover; border: 1px solid #334155; flex-shrink: 0;" />`
+                            : `<span style="width: 8px; height: 8px; border-radius: 999px; background: ${MANA_DEFINITIONS[sec.colors[0]].accent}; flex-shrink: 0;"></span>`
+                          }
+                          <div style="min-width: 0; flex: 1;">
+                            <div style="font-size: 13px; font-weight: 600; color: #f1f5f9; line-height: 1.35; word-break: break-word;">
+                              ${escapeHTML(deck.name)}
+                            </div>
+                            ${deck.partner ? `
+                              <div style="font-size: 11px; color: #fcd34d; line-height: 1.35; word-break: break-word; margin-top: 2px;">
+                                + ${escapeHTML(deck.partner)}
+                              </div>
+                            ` : ''}
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      document.body.appendChild(exportContainer);
+
+      try {
+        const canvas = await html2canvas(exportContainer, {
+          backgroundColor: '#0b0e14',
+          scale: 2,
+          useCORS: true,
+          logging: false
+        });
+
+        const dateStr = new Date().toISOString().slice(0, 10);
+
+        if (format === 'jpg') {
+          const jpgDataUrl = canvas.toDataURL('image/jpeg', 0.94);
+          const link = document.createElement('a');
+          link.href = jpgDataUrl;
+          link.download = `commander-decks-${dateStr}.jpg`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast('Imagem JPG exportada com sucesso!', 'success');
+        } else if (format === 'pdf') {
+          const { jsPDF } = window.jspdf;
+          const imgData = canvas.toDataURL('image/jpeg', 0.95);
+          const pdfWidth = canvas.width;
+          const pdfHeight = canvas.height;
+          const orientation = pdfWidth >= pdfHeight ? 'l' : 'p';
+
+          const pdf = new jsPDF({
+            orientation: orientation,
+            unit: 'px',
+            format: [pdfWidth, pdfHeight]
+          });
+
+          pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+          pdf.save(`commander-decks-${dateStr}.pdf`);
+          showToast('PDF visual exportado com sucesso!', 'success');
+        }
+      } catch (err) {
+        console.error('Erro ao exportar visual:', err);
+        showToast('Ocorreu um erro ao gerar o arquivo visual.', 'error');
+      } finally {
+        if (exportContainer.parentNode) {
+          exportContainer.parentNode.removeChild(exportContainer);
+        }
+      }
+    }
+
+    function exportData() {
+      const menu = document.getElementById('export-dropdown-menu');
+      if (menu) menu.classList.add('hidden');
+      const dataStr = JSON.stringify(decksBySection, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `commander-32-decks-${dateStr}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado com sucesso!', 'success');
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (typeof parsed !== 'object' || parsed === null) {
+            throw new Error('Formato inválido');
+          }
+
+          let importedCount = 0;
+          COMMANDER_SECTIONS.forEach(sec => {
+            if (Array.isArray(parsed[sec.id])) {
+              decksBySection[sec.id] = parsed[sec.id]
+                .filter(item => typeof item === 'string' || (item && typeof item.name === 'string'))
+                .map(normalizeDeckItem);
+              importedCount += decksBySection[sec.id].length;
+            } else {
+              decksBySection[sec.id] = [];
+            }
+          });
+
+          saveState();
+          renderSections();
+          showToast(`${importedCount} deck(s) importado(s) com sucesso!`, 'success');
+        } catch (err) {
+          showToast('Arquivo JSON inválido ou corrompido.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 10. NOTIFICAÇÕES TOAST & INICIALIZAÇÃO
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        info: 'bg-slate-900/95 border-slate-700 text-slate-200'
+      };
+
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-2xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 300);
+      }, 2800);
+    }
+
+    // Inicialização ao carregar a página
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      updateDashboardStats();
+      renderSections();
+    });
+  </script>
+</body>
+</html>
